@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Ashutosh Spectra Lab — XRD &amp; FTIR Plotter</title>
+<meta name="claude:search" content="Ashutosh Spectra Lab: a browser tool for plotting and comparing XRD and FTIR spectra, an alternative to Origin. Users pick a PIN-locked profile on a Netflix-style screen, choose XRD or FTIR, upload CSV/TXT/Excel files, choose X and Y columns, compare samples in Origin-style stacked panels, add marker lines and labels, and export publication graphs. Dark interface with a chat-app-style sidebar of recent analyses." />
+<meta name="description" content="Plot, compare and export XRD and FTIR data in your browser. No Origin needed." />
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%23111'/><path d='M6 46 L18 44 L22 16 L26 44 L34 42 L38 28 L42 42 L58 40' stroke='%23ff4d6d' stroke-width='5' fill='none' stroke-linejoin='round'/></svg>" />
+<link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+
+<!-- ============ SCREEN 1: PROFILES ============ -->
+<section id="screen-profiles" class="screen active">
+  <header class="brand-bar"><div class="logo"><span class="logo-mark"></span><span class="logo-txt"><small>ASHUTOSH</small><span>SPECTRA <b>LAB</b></span></span></div></header>
+  <div class="profiles-wrap">
+    <h1 id="profiles-heading">Who's analyzing?</h1>
+    <div id="profile-grid" class="profile-grid"></div>
+    <button id="btn-manage" class="ghost-btn">Manage Profiles</button>
+    <p class="privacy-note">🔒 Welcome to Ashutosh Spectra Lab. Each profile is locked with its own PIN and its data is encrypted on this device. Other profiles can't open it.</p>
+  </div>
+</section>
+
+<!-- ============ SCREEN 2: MODE PICKER ============ -->
+<section id="screen-mode" class="screen">
+  <header class="brand-bar">
+    <div class="logo"><span class="logo-mark"></span><span class="logo-txt"><small>ASHUTOSH</small><span>SPECTRA <b>LAB</b></span></span></div>
+    <button class="chip-user" id="mode-user"></button>
+  </header>
+  <div class="mode-wrap">
+    <h1>What are we plotting today, <span id="mode-name"></span>?</h1>
+    <div class="mode-grid">
+      <button class="mode-card xrd" data-mode="XRD">
+        <svg viewBox="0 0 300 120" preserveAspectRatio="none" class="mode-art">
+          <path d="M0 105 L40 103 L60 100 L70 30 L78 100 L110 98 L125 60 L132 97 L170 96 L182 12 L190 95 L230 94 L240 70 L246 94 L300 92" />
+        </svg>
+        <div class="mode-text"><h2>XRD</h2><p>X-ray diffraction · 2θ vs intensity · peaks, d-spacing, Scherrer size</p></div>
+      </button>
+      <button class="mode-card ftir" data-mode="FTIR">
+        <svg viewBox="0 0 300 120" preserveAspectRatio="none" class="mode-art">
+          <path d="M0 15 C30 15 35 18 45 20 C52 22 55 80 60 22 C70 18 90 20 100 25 C110 30 112 95 120 30 C130 20 150 22 165 24 C175 26 178 60 185 26 C195 20 215 25 225 30 C232 34 236 105 242 32 C250 22 280 20 300 18" />
+        </svg>
+        <div class="mode-text"><h2>FTIR</h2><p>Infrared spectra · wavenumber vs %T / absorbance · band labels</p></div>
+      </button>
+    </div>
+  </div>
+</section>
+
+<!-- ============ SCREEN 3: WORKSPACE ============ -->
+<section id="screen-work" class="screen">
+  <aside id="sidebar" class="sidebar">
+    <div class="sb-top">
+      <div class="logo small"><span class="logo-mark"></span><span class="logo-txt"><small>ASHUTOSH</small><span>SPECTRA <b>LAB</b></span></span></div>
+      <button class="icon-btn" id="btn-collapse" title="Collapse sidebar">⟨</button>
+    </div>
+    <button class="new-btn" id="btn-new"><span>＋</span> New analysis</button>
+    <div class="seg" id="mode-seg">
+      <button data-mode="XRD">XRD</button>
+      <button data-mode="FTIR">FTIR</button>
+    </div>
+    <input id="search" class="sb-search" placeholder="Search analyses…" />
+    <div class="sb-label">Recents</div>
+    <nav id="recents" class="recents"></nav>
+    <div class="sb-bottom">
+      <button class="user-row" id="user-menu-btn">
+        <span class="avatar sm" id="sb-avatar"></span>
+        <span class="user-name" id="sb-name"></span>
+        <span class="dots">⋯</span>
+      </button>
+      <div class="menu hidden" id="user-menu">
+        <button data-act="switch">⇄ Switch profile</button>
+        <button data-act="mode">▦ Choose XRD / FTIR</button>
+        <button data-act="pin">🔑 Change PIN</button>
+        <button data-act="export">⬇ Export backup</button>
+        <button data-act="import">⬆ Import backup</button>
+        <button data-act="help">❓ Help & formats</button>
+        <button data-act="lock">🔒 Lock</button>
+      </div>
+    </div>
+  </aside>
+  <button class="icon-btn floating hidden" id="btn-expand" title="Open sidebar">☰</button>
+
+  <main class="main">
+    <header class="topbar">
+      <input id="proj-title" class="proj-title" spellcheck="false" />
+      <span class="mode-badge" id="mode-badge">XRD</span>
+      <div class="top-actions">
+        <button class="btn icon need" id="btn-undo" title="Undo (Ctrl+Z)">↶</button>
+        <button class="btn icon need" id="btn-redo" title="Redo (Ctrl+Y)">↷</button>
+        <button class="btn" id="btn-add-files">＋ Add files</button>
+        <button class="btn primary need" id="dl-png">PNG</button>
+        <button class="btn primary need" id="dl-pdf">PDF</button>
+        <button class="btn need" id="dl-svg">SVG</button>
+        <button class="btn need" id="dl-csv">CSV</button>
+      </div>
+    </header>
+
+    <div class="work-body">
+      <!-- Empty / drop state -->
+      <div id="dropzone" class="dropzone">
+        <div class="dz-inner">
+          <div class="dz-icon">⇪</div>
+          <h2>Drop your <span class="dz-mode">XRD</span> files here</h2>
+          <p>CSV · TSV · TXT · XY · DAT · ASC · XLSX/XLS · XRDML · JCAMP-DX (.jdx/.dx)<br/>You choose which columns go on X and Y. Select several files to compare samples in stacked panels.</p>
+          <div class="dz-actions">
+            <button class="btn primary big" id="btn-browse">Browse files</button>
+            <button class="btn big" id="btn-paste">Paste data</button>
+            <button class="btn big" id="btn-demo">Try demo data</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Plot area -->
+      <div id="plot-area" class="plot-area hidden">
+        <div class="plot-card"><div id="plot"></div></div>
+      </div>
+
+      <!-- Right panel -->
+      <aside id="panel" class="panel hidden">
+        <div class="tabs" id="tabs">
+          <button data-tab="samples" class="on">Samples</button>
+          <button data-tab="style">Style</button>
+          <button data-tab="axes">Axes</button>
+          <button data-tab="process">Layout</button>
+          <button data-tab="mark">Mark</button>
+          <button data-tab="peaks">Peaks</button>
+          <button data-tab="export">Export</button>
+        </div>
+        <div class="tab-body" id="tab-body"></div>
+      </aside>
+    </div>
+  </main>
+</section>
+
+<!-- ============ MODALS ============ -->
+<div id="modal-root" class="modal-root hidden"><div class="modal" id="modal"></div></div>
+<div id="toast" class="toast"></div>
+<div id="drag-overlay" class="drag-overlay hidden"><div>Drop files to add samples</div></div>
+<input type="file" id="file-input" multiple hidden accept=".csv,.tsv,.txt,.xy,.dat,.asc,.prn,.xlsx,.xls,.ods,.xrdml,.jdx,.dx,.jcamp,.uxd,.text" />
+<input type="file" id="backup-input" hidden accept=".json,.spectralab" />
+
+<script src="vendor/plotly.min.js"></script>
+<script src="vendor/jspdf.umd.min.js"></script>
+<script src="vendor/xlsx.full.min.js"></script>
+<script src="js/store.js"></script>
+<script src="js/parsers.js"></script>
+<script src="js/processing.js"></script>
+<script src="js/plot.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
